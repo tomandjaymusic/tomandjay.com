@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tom &amp; Jay — Request a Song</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: Georgia, 'Times New Roman', serif;
+  background: #0d0d0d;
+  color: #e8dcc8;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* ── Header ─────────────────────── */
+header {
+  background: #111;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid #2a2a2a;
+  flex-shrink: 0;
+}
+header h1 {
+  font-size: 20px;
+  font-weight: normal;
+  color: #c49830;
+  text-align: center;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.tagline {
+  font-size: 13px;
+  color: #b8a88a;
+  text-align: center;
+  font-style: italic;
+  margin-bottom: 12px;
+  letter-spacing: 0.5px;
+}
+#search {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 15px;
+  font-family: Georgia, 'Times New Roman', serif;
+  background: #1a1a1a;
+  border: 1px solid #333;
+  border-radius: 8px;
+  color: #e8dcc8;
+  outline: none;
+}
+#search::placeholder { color: #666; }
+#search:focus { border-color: #c49830; }
+
+/* ── Counter ─────────────────────── */
+#counter {
+  text-align: center;
+  font-size: 12px;
+  color: #b8a88a;
+  padding: 8px 16px;
+  flex-shrink: 0;
+  border-top: 1px solid #1a1a1a;
+}
+
+/* ── Song List ───────────────────── */
+#song-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px;
+  -webkit-overflow-scrolling: touch;
+}
+.song-btn {
+  display: block;
+  width: 100%;
+  padding: 13px 14px;
+  margin-bottom: 4px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 16px;
+  text-align: left;
+  color: #e8dcc8;
+  background: #141414;
+  border: 1px solid #1f1f1f;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.song-btn:active { background: #1a1a1a; border-color: #c49830; }
+.song-btn.requested {
+  color: #7a6d4d;
+  background: #111;
+  border-color: #1a1a1a;
+}
+.song-btn.just-requested {
+  background: #1e1a10;
+  border-color: #c49830;
+  color: #c49830;
+}
+.song-btn.hidden { display: none; }
+.song-num {
+  color: #666;
+  font-size: 13px;
+  margin-right: 10px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+.song-artist {
+  display: block;
+  font-size: 12px;
+  color: #b8a88a;
+  font-style: italic;
+  font-family: Georgia, 'Times New Roman', serif;
+  margin-top: 2px;
+  margin-left: 25px;
+}
+
+/* ── Toast ───────────────────────── */
+#toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1a1a1a;
+  color: #e8dcc8;
+  padding: 10px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: Georgia, 'Times New Roman', serif;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+  z-index: 100;
+  border: 1px solid #333;
+}
+#toast.show { opacity: 1; }
+
+/* ── Back link ───────────────────── */
+.back-link {
+  display: inline-block;
+  margin-top: 4px;
+  margin-left: 16px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 13px;
+  color: #b8a88a;
+  text-decoration: none;
+  border: 1px solid #333;
+  padding: 8px 20px;
+  border-radius: 6px;
+  transition: border-color 0.2s;
+  margin-bottom: 12px;
+}
+.back-link:hover { border-color: #c49830; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Off the Setlist</h1>
+  <div class="tagline">Playing songs you know.</div>
+  <input type="text" id="search" placeholder="🔍  Search songs…" autocomplete="off">
+</header>
+
+<div id="song-list"></div>
+
+<div id="counter"></div>
+
+<a href="tips.html" class="back-link">&larr; Back</a>
+
+<div id="toast"></div>
+
+<script>
+const SONGS = [
+  { title: "Against the Wind", artist: "Bob Seger" },
+  { title: "Ain't Even Done with the Night", artist: "John Mellencamp" },
+  { title: "And It Stoned Me", artist: "Van Morrison" },
+  { title: "Angel from Montgomery", artist: "John Prine" },
+  { title: "Baba O'Reilly", artist: "The Who" },
+  { title: "Biloxi", artist: "Jesse Winchester" },
+  { title: "Blue Eyes Crying in the Rain", artist: "Willie Nelson" },
+  { title: "Brain Damage/Wish You Were Here", artist: "Pink Floyd" },
+  { title: "California Hymn", artist: "" },
+  { title: "The Cape", artist: "Guy Clark" },
+  { title: "Carefree Highway", artist: "Gordon Lightfoot" },
+  { title: "Check It Out", artist: "John Mellencamp" },
+  { title: "City of New Orleans", artist: "Steve Goodman" },
+  { title: "Codeine", artist: "Buffy Sainte-Marie" },
+  { title: "Country Comfort", artist: "Elton John" },
+  { title: "Crazy Train", artist: "Ozzy Osbourne" },
+  { title: "Dancing in the Dark", artist: "Bruce Springsteen" },
+  { title: "Danny's Song", artist: "Loggins & Messina" },
+  { title: "Diamonds and Gasoline", artist: "Turnpike Troubadours" },
+  { title: "Down the Road", artist: "" },
+  { title: "Drift Away", artist: "Dobie Gray" },
+  { title: "Drunkard's Prayer", artist: "Over the Rhine" },
+  { title: "Easy (Like Sunday Morning)", artist: "Commodores" },
+  { title: "Even the Losers", artist: "Tom Petty" },
+  { title: "Fire Lake", artist: "Bob Seger" },
+  { title: "Fool for Love", artist: "" },
+  { title: "Ghost", artist: "Indigo Girls" },
+  { title: "Gold", artist: "John Stewart" },
+  { title: "Hallelujah", artist: "Leonard Cohen" },
+  { title: "Handle Me with Care", artist: "Traveling Wilburys" },
+  { title: "Heart of Gold", artist: "Neil Young" },
+  { title: "Hello in There", artist: "John Prine" },
+  { title: "Hey Hey What Can I Do", artist: "Led Zeppelin" },
+  { title: "I Can Help", artist: "Billy Swan" },
+  { title: "I Won't Back Down", artist: "Tom Petty" },
+  { title: "I'm Tired Joey Boy", artist: "Van Morrison" },
+  { title: "If Today Doesn't Do Me in", artist: "" },
+  { title: "Into the Mystic", artist: "Van Morrison" },
+  { title: "It's the End of the World Again", artist: "R.E.M." },
+  { title: "Just Got Paid", artist: "ZZ Top" },
+  { title: "Keep the Wolves Away", artist: "Uncle Lucius" },
+  { title: "Kern River", artist: "Merle Haggard" },
+  { title: "Knockin' on Heaven's Door", artist: "Bob Dylan" },
+  { title: "Learning to Fly", artist: "Tom Petty" },
+  { title: "Letter to Madeline", artist: "Ian Noe" },
+  { title: "Listen to Her Heart", artist: "Tom Petty" },
+  { title: "Listen to the Music", artist: "Doobie Brothers" },
+  { title: "Live Forever", artist: "Billy Joe Shaver" },
+  { title: "Moonshiner", artist: "Traditional" },
+  { title: "The Muse", artist: "The Wood Brothers" },
+  { title: "My Hometown", artist: "Bruce Springsteen" },
+  { title: "No Regrets", artist: "" },
+  { title: "Norwegian Wood", artist: "The Beatles" },
+  { title: "One Horse Town", artist: "Blackberry Smoke" },
+  { title: "Operator", artist: "Jim Croce" },
+  { title: "Orange Blossoms", artist: "JJ Grey & Mofro" },
+  { title: "Out on the Weekend", artist: "Neil Young" },
+  { title: "Overkill", artist: "Men at Work" },
+  { title: "The Painter", artist: "" },
+  { title: "Panheads Forever", artist: "" },
+  { title: "Paradise", artist: "John Prine" },
+  { title: "Refugee", artist: "Tom Petty" },
+  { title: "Ripple", artist: "Grateful Dead" },
+  { title: "Rocky Mountain High", artist: "John Denver" },
+  { title: "Roll with the Changes", artist: "REO Speedwagon" },
+  { title: "Roller Derby Queen", artist: "Jim Croce" },
+  { title: "Romeo's Tune", artist: "Steve Forbert" },
+  { title: "Running on Empty", artist: "Jackson Browne" },
+  { title: "Seminole Wind", artist: "John Anderson" },
+  { title: "Slip Sliding Away", artist: "Paul Simon" },
+  { title: "Small Town", artist: "John Mellencamp" },
+  { title: "So Good to Feel Good Again", artist: "" },
+  { title: "Souvenirs", artist: "John Prine" },
+  { title: "Storm Windows", artist: "John Prine" },
+  { title: "Summer of '69", artist: "Bryan Adams" },
+  { title: "Sweet Melissa", artist: "Allman Brothers Band" },
+  { title: "Swingin'", artist: "John Anderson" },
+  { title: "Take Me Home, Country Roads", artist: "John Denver" },
+  { title: "Tequila Sunrise", artist: "Eagles" },
+  { title: "Turn on Your Love Light", artist: "Bobby Blue Bland" },
+  { title: "Wagon Wheel", artist: "Old Crow Medicine Show" },
+  { title: "Walk on, Boy", artist: "" },
+  { title: "The Way It Is", artist: "Bruce Hornsby" },
+  { title: "The Weight", artist: "The Band" },
+  { title: "What Light", artist: "Wilco" },
+  { title: "When the Stars Come Out", artist: "Chris Stapleton" },
+  { title: "Where Rainbows Never Die", artist: "The Steeldrivers" },
+  { title: "Wildflowers", artist: "Tom Petty" },
+  { title: "Willin'", artist: "Little Feat" },
+  { title: "Wish You Were Here", artist: "Pink Floyd" },
+  { title: "You Got Lucky", artist: "Tom Petty" }
+];
+
+// ── State ──────────────────────────
+const requestedSongs = new Set();
+const list = document.getElementById('song-list');
+const counter = document.getElementById('counter');
+const search = document.getElementById('search');
+const toast = document.getElementById('toast');
+
+// ── Render ─────────────────────────
+function renderAll() {
+  list.innerHTML = '';
+  let num = 1;
+  SONGS.forEach(song => {
+    const btn = document.createElement('button');
+    btn.className = 'song-btn';
+    if (requestedSongs.has(song.title)) btn.classList.add('requested');
+    btn.innerHTML = '<span class="song-num">' + (num++) + '.</span>' + song.title +
+      (song.artist ? ' <span class="song-artist">' + song.artist + '</span>' : '');
+    btn.addEventListener('click', () => requestSong(song.title, btn));
+    list.appendChild(btn);
+  });
+  updateCounter();
+}
+
+function updateCounter() {
+  const c = requestedSongs.size;
+  counter.textContent = c ? c + ' song' + (c !== 1 ? 's' : '') + ' requested' : 'Tap a song to request it';
+}
+
+// ── Search ─────────────────────────
+search.addEventListener('input', () => {
+  const q = search.value.toLowerCase().trim();
+  const btns = list.querySelectorAll('.song-btn');
+  btns.forEach(btn => {
+    const text = btn.textContent.toLowerCase().replace(/^\d+\.\s*/, '');
+    btn.classList.toggle('hidden', q && !text.includes(q));
+  });
+});
+
+// ── Request → ntfy.sh ─────────────
+function requestSong(song, btn) {
+  if (requestedSongs.has(song)) return;
+  requestedSongs.add(song);
+  btn.classList.add('requested', 'just-requested');
+  setTimeout(() => btn.classList.remove('just-requested'), 600);
+  updateCounter();
+
+  fetch('https://ntfy.sh/tomalfera-setlist-502177', {
+    method: 'POST',
+    body: '\uD83C\uDFB5 ' + song,
+    headers: { 'Title': 'Song Request' }
+  }).then(() => {
+    toast.textContent = '\u2714 ' + song + ' — Requested!';
+  }).catch(() => {
+    toast.textContent = '\u26A0 Signal issue — tap again';
+  });
+
+  toast.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => toast.classList.remove('show'), 2500);
+}
+
+// ── Init ───────────────────────────
+renderAll();
+</script>
+</body>
+</html>
